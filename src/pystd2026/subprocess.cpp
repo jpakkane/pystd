@@ -25,7 +25,8 @@ namespace pystd2026 {
     for(const auto &a : params.args) {
         argv.push_back(a.c_str());
     }
-    char *const *argvp = (char *const *)(argv.is_empty() ? nullptr : argv.data());
+    argv.push_back(nullptr);
+    char *const *argvp = (char *const *)(argv.data());
 
     pid_t pid = fork();
     if(pid < 0) {
@@ -39,7 +40,7 @@ namespace pystd2026 {
     }
 
     CompletedProcess value;
-    if(waitpid(pid, &value.returncode, 0) != 0) {
+    if(waitpid(pid, &value.returncode, 0) < 0) {
         perror("exec");
         return ::pystd2026::Unexpected<int>(-1);
     }

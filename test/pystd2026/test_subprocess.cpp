@@ -22,8 +22,25 @@ int breakpoint_opportunity(int number) { return number; }
 
 int test_subprocess_simple() {
     TEST_START;
+    ::pystd2026::ProcessParameters params;
+    params.args.push_back(::pystd2026::ZStringView("true"));
 
-    ASSERT(true)
+    auto rval = ::pystd2026::run_subprocess(::pystd2026::move(params));
+    ASSERT(rval.has_value());
+    auto &rc = rval.value();
+    ASSERT(rc.returncode == 0);
+    return 0;
+}
+
+int test_subprocess_simple2() {
+    TEST_START;
+    ::pystd2026::ProcessParameters params;
+    params.args.push_back(::pystd2026::ZStringView("false"));
+
+    auto rval = ::pystd2026::run_subprocess(::pystd2026::move(params));
+    ASSERT(rval.has_value());
+    auto &rc = rval.value();
+    ASSERT(rc.returncode != 0);
     return 0;
 }
 
@@ -31,6 +48,7 @@ int test_subprocesses() {
     printf("Testing file access.\n");
     int failing_subtests = 0;
     failing_subtests += test_subprocess_simple();
+    failing_subtests += test_subprocess_simple2();
     return failing_subtests;
 }
 
