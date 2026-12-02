@@ -36,7 +36,7 @@ namespace pystd2026 {
     if(pid == 0) {
         int rc = execvp(path, argvp);
         perror("Exec");
-        exit(rc);
+        _exit(rc);
     }
 
     CompletedProcess value;
