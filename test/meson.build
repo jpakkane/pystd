@@ -46,3 +46,8 @@ pystd2026_test_statistics = executable('pystd2026test_statistics', 'pystd2026/te
   dependencies: stdlib_dep)
 
 test('pystd2026_statistics', pystd2026_test_statistics)
+
+pystd2026_test_subprocess = executable('pystd2026test_subprocess', 'pystd2026/test_subprocess.cpp',
+  dependencies: stdlib_dep)
+
+test('pystd2026_subprocess', pystd2026_test_subprocess)
