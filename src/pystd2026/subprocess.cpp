@@ -5,6 +5,9 @@
 
 #include <unistd.h>
 #include <sys/wait.h>
+#include <unistd.h>
+#include <errno.h>
+#include <time.h>
 
 namespace pystd2026 {
 
@@ -41,11 +44,105 @@ namespace pystd2026 {
 
     CompletedProcess value;
     if(waitpid(pid, &value.returncode, 0) < 0) {
-        perror("exec");
+        perror("waitpid");
         return ::pystd2026::Unexpected<int>(-1);
     }
 
     return value;
+}
+
+Popen::Popen() { abort(); }
+
+Popen::~Popen() { wait_for_child(); }
+
+::pystd2026::Optional<int> Popen::poll() {
+    if(child_waited_for) {
+        return rc;
+    }
+    auto res = waitpid(child_pid, &rc, WNOHANG);
+    if(res == 0) {
+        return {};
+    } else if(res > 0) {
+        child_waited_for = true;
+        return rc;
+    } else {
+        perror("Child polling failed.");
+        return {};
+    }
+}
+
+int Popen::wait() {
+    wait_for_child();
+    return rc;
+}
+
+ProcessOutput Popen::communicate(::pystd2026::Span<const char> input) {
+    size_t bytes_written = 0;
+    ProcessOutput out;
+    const size_t block_size = 4096;
+    char buf[block_size];
+    const timespec delay_time{.tv_sec = 0, .tv_nsec = 100'000'000};
+    while(true) {
+        const auto child_status = ::kill(child_pid, 0);
+        if(child_status < 0) {
+            wait_for_child();
+        } else {
+            if(capture_stdin && bytes_written < input.size_bytes()) {
+                auto num_written = write(stdin_fd, input.data() + bytes_written, block_size);
+                if(num_written < 0) {
+                    perror("Writing to child process failed.\n");
+                    abort();
+                }
+                bytes_written += num_written;
+            }
+        }
+
+        // FIXME, read for as long as there is data in the pipe.
+        if(capture_stdout) {
+            auto read_bytes = ::read(stdout_fd, buf, block_size);
+            if(read_bytes < 0) {
+                perror("Reading stdout of child process failed.\n");
+                abort();
+            }
+            out.stdout.append(buf, buf + read_bytes);
+        }
+        if(capture_stderr) {
+            auto read_bytes = ::read(stderr_fd, buf, block_size);
+            if(read_bytes < 0) {
+                perror("Reading stderr of child process failed.\n");
+                abort();
+            }
+            out.stderr.append(buf, buf + read_bytes);
+        }
+
+        if(child_waited_for) {
+            return out;
+        }
+
+        nanosleep(&delay_time, nullptr);
+    }
+};
+
+void Popen::send_signal(int signal_id) {
+    auto res = ::kill(child_pid, signal_id);
+    if(res < 0) {
+        fprintf(::stderr, "Sending signal failed: %s\n", strerror(errno));
+    }
+}
+
+void Popen::terminate() { send_signal(SIGTERM); }
+
+void Popen::kill() { send_signal(SIGKILL); }
+
+int Popen::returncode() { abort(); }
+
+void Popen::wait_for_child() {
+    if(!child_waited_for) {
+        if(waitpid(child_pid, &rc, 0) < 0) {
+            perror("Waitpid failed.");
+        }
+        child_waited_for = true;
+    }
 }
 
 } // namespace pystd2026
