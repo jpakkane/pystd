@@ -57,14 +57,14 @@ Popen::~Popen() { wait_for_child(); }
 
 ::pystd2026::Optional<int> Popen::poll() {
     if(child_waited_for) {
-        return rc;
+        return child_rc;
     }
-    auto res = waitpid(child_pid, &rc, WNOHANG);
+    auto res = waitpid(child_pid, &child_rc, WNOHANG);
     if(res == 0) {
         return {};
     } else if(res > 0) {
         child_waited_for = true;
-        return rc;
+        return child_rc;
     } else {
         perror("Child polling failed.");
         return {};
@@ -73,12 +73,12 @@ Popen::~Popen() { wait_for_child(); }
 
 int Popen::wait() {
     wait_for_child();
-    return rc;
+    return child_rc;
 }
 
-ProcessOutput Popen::communicate(::pystd2026::Span<const char> input) {
+CompletedProcess Popen::communicate(::pystd2026::Span<const char> input) {
     size_t bytes_written = 0;
-    ProcessOutput out;
+    CompletedProcess out;
     const size_t block_size = 4096;
     char buf[block_size];
     const timespec delay_time{.tv_sec = 0, .tv_nsec = 100'000'000};
@@ -104,6 +104,10 @@ ProcessOutput Popen::communicate(::pystd2026::Span<const char> input) {
                 perror("Reading stdout of child process failed.\n");
                 abort();
             }
+            struct ProcessOutput {
+                ::pystd2026::Bytes stdout, stderr;
+            };
+
             out.stdout.append(buf, buf + read_bytes);
         }
         if(capture_stderr) {
@@ -116,6 +120,7 @@ ProcessOutput Popen::communicate(::pystd2026::Span<const char> input) {
         }
 
         if(child_waited_for) {
+            out.returncode = child_rc;
             return out;
         }
 
@@ -134,11 +139,14 @@ void Popen::terminate() { send_signal(SIGTERM); }
 
 void Popen::kill() { send_signal(SIGKILL); }
 
-int Popen::returncode() { abort(); }
+int Popen::returncode() {
+    wait_for_child();
+    return child_rc;
+}
 
 void Popen::wait_for_child() {
     if(!child_waited_for) {
-        if(waitpid(child_pid, &rc, 0) < 0) {
+        if(waitpid(child_pid, &child_rc, 0) < 0) {
             perror("Waitpid failed.");
         }
         child_waited_for = true;

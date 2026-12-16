@@ -20,10 +20,6 @@ struct ProcessParameters {
     bool shell = false;
 };
 
-struct ProcessOutput {
-    ::pystd2026::Bytes stdout, stderr;
-};
-
 class Popen {
 public:
     Popen();
@@ -33,7 +29,7 @@ public:
 
     int wait();
 
-    ProcessOutput communicate(::pystd2026::Span<const char> input = {});
+    CompletedProcess communicate(::pystd2026::Span<const char> input = {});
 
     void send_signal(int signal_id);
 
@@ -55,7 +51,7 @@ private:
     int stdin_fd = -1;
     int stdout_fd = -1;
     int stderr_fd = -1;
-    int rc = -1;
+    int child_rc = -1;
 };
 
 ::pystd2026::Expected<CompletedProcess, int> run_subprocess(::pystd2026::ProcessParameters params);
