@@ -119,12 +119,36 @@ FileDescriptor &FileDescriptor::operator=(FileDescriptor &&o) noexcept {
 }
 
 FileDescriptor::~FileDescriptor() {
-    if(fd != 0) {
+    if(fd >= 0) {
         close(fd);
     }
 }
 
 int FileDescriptor::get() const noexcept { return fd; }
+
+void ::pystd2026::FileDescriptor::clear() noexcept {
+    if(fd >= 0) {
+        close(fd);
+        fd = -1;
+    }
+}
+
+int ::pystd2026::FileDescriptor::release() noexcept {
+    int rval = fd;
+    fd = -1;
+    return rval;
+}
+
+::pystd2026::FileDescriptor &FileDescriptor::operator=(int new_fd) noexcept {
+    if(fd == new_fd) {
+        return *this;
+    }
+    if(fd >= 0) {
+        close(fd);
+    }
+    fd = new_fd;
+    return *this;
+}
 
 Path::Path(const char *path) : buf{path} {
     while(!buf.is_empty() && buf.back() == '/') {

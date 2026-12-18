@@ -30,9 +30,15 @@ public:
     ~FileDescriptor();
 
     int get() const noexcept;
+    void clear() noexcept;
+    int release() noexcept;
+
+    ::pystd2026::FileDescriptor &operator=(int new_fd) noexcept;
+
+    operator bool() const noexcept { return fd >= 0; }
 
 private:
-    int fd;
+    int fd = -1;
 };
 
 class GlobResult;

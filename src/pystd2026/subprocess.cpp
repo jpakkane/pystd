@@ -8,10 +8,12 @@
 #include <unistd.h>
 #include <errno.h>
 #include <time.h>
+#include <fcntl.h>
 
 namespace pystd2026 {
 
-::pystd2026::Expected<CompletedProcess, int> run_subprocess(::pystd2026::ProcessParameters params) {
+::pystd2026::Expected<CompletedProcess, int>
+run_subprocess(::pystd2026::ProcessParameters params) noexcept {
     if(params.shell) {
         fprintf(stderr, "Shell not implemented yet.");
         return ::pystd2026::Unexpected<int>(-1);
@@ -51,7 +53,7 @@ namespace pystd2026 {
     return value;
 }
 
-Popen::Popen() { abort(); }
+Popen::Popen() noexcept { abort(); }
 
 Popen::~Popen() { wait_for_child(); }
 
@@ -88,7 +90,7 @@ CompletedProcess Popen::communicate(::pystd2026::Span<const char> input) {
             wait_for_child();
         } else {
             if(capture_stdin && bytes_written < input.size_bytes()) {
-                auto num_written = write(stdin_fd, input.data() + bytes_written, block_size);
+                auto num_written = write(stdin_fd.get(), input.data() + bytes_written, block_size);
                 if(num_written < 0) {
                     perror("Writing to child process failed.\n");
                     abort();
@@ -99,7 +101,7 @@ CompletedProcess Popen::communicate(::pystd2026::Span<const char> input) {
 
         // FIXME, read for as long as there is data in the pipe.
         if(capture_stdout) {
-            auto read_bytes = ::read(stdout_fd, buf, block_size);
+            auto read_bytes = ::read(stdout_fd.get(), buf, block_size);
             if(read_bytes < 0) {
                 perror("Reading stdout of child process failed.\n");
                 abort();
@@ -111,7 +113,7 @@ CompletedProcess Popen::communicate(::pystd2026::Span<const char> input) {
             out.stdout.append(buf, buf + read_bytes);
         }
         if(capture_stderr) {
-            auto read_bytes = ::read(stderr_fd, buf, block_size);
+            auto read_bytes = ::read(stderr_fd.get(), buf, block_size);
             if(read_bytes < 0) {
                 perror("Reading stderr of child process failed.\n");
                 abort();
@@ -151,6 +153,111 @@ void Popen::wait_for_child() {
         }
         child_waited_for = true;
     }
+}
+
+bool Popen::launch_helper(Popen &obj, const ::pystd2026::ProcessParameters &params) {
+    int stdin_pipe[2];
+    int stdout_pipe[2];
+    int stderr_pipe[2];
+
+    const char *path = params.args[0].c_str();
+    ::pystd2026::Vector<const char *> argv;
+    argv.reserve(params.args.size());
+    for(const auto &a : params.args) {
+        argv.push_back(a.c_str());
+    }
+    argv.push_back(nullptr);
+    char *const *argvp = (char *const *)(argv.data());
+
+    if(params.capture_stdin) {
+        if(pipe2(stdin_pipe, O_NONBLOCK) != 0) {
+            return false;
+        }
+    }
+    if(params.capture_stdout) {
+        if(pipe2(stdout_pipe, O_NONBLOCK) != 0) {
+            if(params.capture_stdin) {
+                close(stdin_pipe[0]);
+                close(stdin_pipe[1]);
+            }
+            return false;
+        }
+    }
+    if(params.capture_stderr) {
+        if(pipe2(stderr_pipe, O_NONBLOCK) != 0) {
+            if(params.capture_stdin) {
+                close(stdin_pipe[0]);
+                close(stdin_pipe[1]);
+            }
+            if(params.capture_stdout) {
+                close(stdout_pipe[0]);
+                close(stdout_pipe[1]);
+            }
+            return false;
+        }
+    }
+
+    pid_t pid = fork();
+    if(pid < 0) {
+        perror("fork");
+    }
+    if(pid == 0) {
+        // In the child
+        int rc;
+        if(params.capture_stdout) {
+            close(stdout_pipe[0]);
+            rc = dup2(stdout_pipe[1], STDIN_FILENO);
+            if(rc != 0) {
+                perror("Dup2 failed.");
+                _exit(rc);
+            }
+        }
+        if(params.capture_stderr) {
+            close(stderr_pipe[0]);
+            rc = dup2(stderr_pipe[1], STDERR_FILENO);
+            if(rc != 0) {
+                perror("Dup2 failed.");
+                _exit(rc);
+            }
+        }
+        if(params.capture_stdin) {
+            close(stdin_pipe[1]);
+            rc = dup2(stdin_pipe[0], STDOUT_FILENO);
+            if(rc != 0) {
+                perror("Dup2 failed.");
+                _exit(rc);
+            }
+        }
+
+        rc = execvp(path, argvp);
+        perror("Exec");
+        _exit(rc);
+    } else {
+        obj.child_pid = pid;
+        // in the parent.
+        if(params.capture_stdout) {
+            close(stdout_pipe[1]);
+            obj.stdout_fd = stdout_pipe[0];
+        }
+        if(params.capture_stderr) {
+            close(stderr_pipe[1]);
+            obj.stderr_fd = stderr_pipe[0];
+        }
+        if(params.capture_stdin) {
+            close(stdin_pipe[0]);
+            obj.stdin_fd = stdin_pipe[1];
+        }
+    }
+
+    return true;
+}
+
+::pystd2026::Optional<Popen> launch_popen(const ProcessParameters &params) noexcept {
+    Popen obj;
+    if(::pystd2026::Popen::launch_helper(obj, params)) {
+        return obj;
+    }
+    return {};
 }
 
 } // namespace pystd2026
