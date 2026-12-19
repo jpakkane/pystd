@@ -53,9 +53,32 @@ run_subprocess(::pystd2026::ProcessParameters params) noexcept {
     return value;
 }
 
-Popen::Popen() noexcept { abort(); }
+Popen::Popen() noexcept {}
+
+Popen::Popen(Popen &&o) noexcept {
+    capture_stdout = o.capture_stdout;
+    capture_stderr = o.capture_stderr;
+    capture_stdin = o.capture_stdin;
+
+    child_waited_for = o.child_waited_for;
+    child_pid = o.child_pid;
+
+    stdin_fd = ::pystd2026::move(o.stdin_fd);
+    stdout_fd = ::pystd2026::move(o.stdout_fd);
+    stderr_fd = ::pystd2026::move(o.stderr_fd);
+    child_rc = o.child_rc;
+
+    o.child_waited_for = true;
+    o.child_pid = -1;
+    o.child_rc = -1;
+}
 
 Popen::~Popen() { wait_for_child(); }
+
+Popen &Popen::operator=(Popen &&o) noexcept {
+    // FIXME add implementation here.
+    abort();
+}
 
 ::pystd2026::Optional<int> Popen::poll() {
     if(child_waited_for) {
@@ -84,41 +107,54 @@ CompletedProcess Popen::communicate(::pystd2026::Span<const char> input) {
     const size_t block_size = 4096;
     char buf[block_size];
     const timespec delay_time{.tv_sec = 0, .tv_nsec = 100'000'000};
+    bool stdout_has_closed = false;
     while(true) {
         const auto child_status = ::kill(child_pid, 0);
-        if(child_status < 0) {
+        if(child_status < 0 || stdout_has_closed) {
             wait_for_child();
         } else {
             if(capture_stdin && bytes_written < input.size_bytes()) {
-                auto num_written = write(stdin_fd.get(), input.data() + bytes_written, block_size);
-                if(num_written < 0) {
-                    perror("Writing to child process failed.\n");
+                const auto write_status = write(stdin_fd.get(),
+                                                input.data() + bytes_written,
+                                                input.size_bytes() - bytes_written);
+                if(write_status < 0) {
+                    if(write_status != EWOULDBLOCK && write_status != EAGAIN) {
+                        perror("Writing to child process failed.\n");
+                        abort();
+                    }
+                } else {
+                    bytes_written += write_status;
+                    if(bytes_written >= input.size_bytes()) {
+                        stdin_fd.clear();
+                    }
+                }
+            }
+
+            // FIXME, read for as long as there is data in the pipe.
+            if(capture_stdout && !stdout_has_closed) {
+                auto read_status = ::read(stdout_fd.get(), buf, block_size);
+                if(read_status < 0) {
+                    if(read_status != EWOULDBLOCK && read_status != EAGAIN) {
+                        perror("Reading stdout of child process failed.\n");
+                        abort();
+                    }
+                } else if(read_status == 0) {
+                    stdout_fd.clear();
+                    stdout_has_closed = true;
+                } else {
+                    out.stdout.append(buf, buf + read_status);
+                }
+            }
+            /* FIXME, ignored for now.
+            if(capture_stderr) {
+                auto read_bytes = ::read(stderr_fd.get(), buf, block_size);
+                if(read_bytes < 0) {
+                    perror("Reading stderr of child process failed.\n");
                     abort();
                 }
-                bytes_written += num_written;
+                out.stderr.append(buf, buf + read_bytes);
             }
-        }
-
-        // FIXME, read for as long as there is data in the pipe.
-        if(capture_stdout) {
-            auto read_bytes = ::read(stdout_fd.get(), buf, block_size);
-            if(read_bytes < 0) {
-                perror("Reading stdout of child process failed.\n");
-                abort();
-            }
-            struct ProcessOutput {
-                ::pystd2026::Bytes stdout, stderr;
-            };
-
-            out.stdout.append(buf, buf + read_bytes);
-        }
-        if(capture_stderr) {
-            auto read_bytes = ::read(stderr_fd.get(), buf, block_size);
-            if(read_bytes < 0) {
-                perror("Reading stderr of child process failed.\n");
-                abort();
-            }
-            out.stderr.append(buf, buf + read_bytes);
+            */
         }
 
         if(child_waited_for) {
@@ -170,12 +206,12 @@ bool Popen::launch_helper(Popen &obj, const ::pystd2026::ProcessParameters &para
     char *const *argvp = (char *const *)(argv.data());
 
     if(params.capture_stdin) {
-        if(pipe2(stdin_pipe, O_NONBLOCK) != 0) {
+        if(pipe(stdin_pipe) != 0) {
             return false;
         }
     }
     if(params.capture_stdout) {
-        if(pipe2(stdout_pipe, O_NONBLOCK) != 0) {
+        if(pipe(stdout_pipe) != 0) {
             if(params.capture_stdin) {
                 close(stdin_pipe[0]);
                 close(stdin_pipe[1]);
@@ -184,7 +220,7 @@ bool Popen::launch_helper(Popen &obj, const ::pystd2026::ProcessParameters &para
         }
     }
     if(params.capture_stderr) {
-        if(pipe2(stderr_pipe, O_NONBLOCK) != 0) {
+        if(pipe(stderr_pipe) != 0) {
             if(params.capture_stdin) {
                 close(stdin_pipe[0]);
                 close(stdin_pipe[1]);
@@ -204,27 +240,27 @@ bool Popen::launch_helper(Popen &obj, const ::pystd2026::ProcessParameters &para
     if(pid == 0) {
         // In the child
         int rc;
+        if(params.capture_stdin) {
+            close(stdin_pipe[1]);
+            rc = dup2(stdin_pipe[0], STDIN_FILENO);
+            if(rc < 0) {
+                perror("Stdin dup2 failed.");
+                _exit(rc);
+            }
+        }
         if(params.capture_stdout) {
             close(stdout_pipe[0]);
-            rc = dup2(stdout_pipe[1], STDIN_FILENO);
-            if(rc != 0) {
-                perror("Dup2 failed.");
+            rc = dup2(stdout_pipe[1], STDOUT_FILENO);
+            if(rc < 0) {
+                perror("Stdout dup2 failed.");
                 _exit(rc);
             }
         }
         if(params.capture_stderr) {
             close(stderr_pipe[0]);
             rc = dup2(stderr_pipe[1], STDERR_FILENO);
-            if(rc != 0) {
-                perror("Dup2 failed.");
-                _exit(rc);
-            }
-        }
-        if(params.capture_stdin) {
-            close(stdin_pipe[1]);
-            rc = dup2(stdin_pipe[0], STDOUT_FILENO);
-            if(rc != 0) {
-                perror("Dup2 failed.");
+            if(rc < 0) {
+                perror("Stderr dup2 failed.");
                 _exit(rc);
             }
         }
@@ -235,20 +271,35 @@ bool Popen::launch_helper(Popen &obj, const ::pystd2026::ProcessParameters &para
     } else {
         obj.child_pid = pid;
         // in the parent.
+        if(params.capture_stdin) {
+            close(stdin_pipe[0]);
+            if(fcntl(stdin_pipe[1], F_SETFD, O_NONBLOCK) < 0) {
+                perror("Error setting stdin to nonblocking.");
+                abort();
+            }
+            obj.stdin_fd = stdin_pipe[1];
+        }
         if(params.capture_stdout) {
             close(stdout_pipe[1]);
+            if(fcntl(stdout_pipe[0], F_SETFD, O_NONBLOCK) < 0) {
+                perror("Error setting stdout to nonblocking.");
+                abort();
+            }
             obj.stdout_fd = stdout_pipe[0];
         }
         if(params.capture_stderr) {
             close(stderr_pipe[1]);
+            if(fcntl(stderr_pipe[0], F_SETFD, O_NONBLOCK) < 0) {
+                perror("Error setting stderr to nonblocking.");
+                abort();
+            }
             obj.stderr_fd = stderr_pipe[0];
         }
-        if(params.capture_stdin) {
-            close(stdin_pipe[0]);
-            obj.stdin_fd = stdin_pipe[1];
-        }
     }
-
+    obj.child_waited_for = false;
+    obj.capture_stdin = params.capture_stdin;
+    obj.capture_stdout = params.capture_stdout;
+    obj.capture_stderr = params.capture_stderr;
     return true;
 }
 

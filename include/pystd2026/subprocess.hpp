@@ -26,11 +26,10 @@ struct ProcessParameters {
 class Popen {
 public:
     Popen() noexcept;
-    Popen(Popen &&) noexcept = default;
+    Popen(Popen &&) noexcept;
     ~Popen();
 
-    // FIXME, incorrect, just here to get things started.
-    Popen &operator=(Popen &&o) noexcept = default;
+    Popen &operator=(Popen &&o) noexcept;
 
     ::pystd2026::Optional<int> poll();
 
@@ -59,7 +58,7 @@ private:
     bool capture_stderr;
     bool capture_stdin;
 
-    bool child_waited_for = false;
+    bool child_waited_for = true;
     pid_t child_pid = -1;
 
     ::pystd2026::FileDescriptor stdin_fd;

@@ -45,10 +45,41 @@ int test_subprocess_simple2() {
 }
 
 int test_subprocesses() {
-    printf("Testing file access.\n");
+    printf("Testing running subprocesses.\n");
     int failing_subtests = 0;
     failing_subtests += test_subprocess_simple();
     failing_subtests += test_subprocess_simple2();
+    return failing_subtests;
+}
+
+int test_popen_simple() {
+    TEST_START;
+    ::pystd2026::ProcessParameters params;
+    params.args.push_back(::pystd2026::ZStringView("tee"));
+    params.args.push_back(::pystd2026::ZStringView("/tmp/delete_me"));
+    params.capture_stdin = true;
+    params.capture_stdout = true;
+
+    auto child_o = ::pystd2026::launch_popen(params);
+    ASSERT(child_o);
+    auto &child = child_o.value();
+    const char *message = "this is some data entering the child process";
+    const auto msg_len = strlen(message);
+    ::pystd2026::Span<const char> data_in{message, msg_len};
+
+    auto rc = child.communicate(data_in);
+
+    ASSERT(rc.returncode == 0);
+    ASSERT(rc.stderr.is_empty());
+    ASSERT(rc.stdout.size() == msg_len);
+    ASSERT(memcmp(message, rc.stdout.data(), msg_len) == 0);
+    return 0;
+}
+
+int test_popen() {
+    printf("Testing popen.\n");
+    int failing_subtests = 0;
+    failing_subtests += test_popen_simple();
     return failing_subtests;
 }
 
@@ -56,6 +87,7 @@ int main(int argc, char **argv) {
     int total_errors = 0;
     try {
         total_errors += test_subprocesses();
+        total_errors += test_popen();
     } catch(const pystd2026::PyException &e) {
         printf("Testing failed: %s\n", e.what().c_str());
         return 42;
