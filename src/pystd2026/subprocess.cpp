@@ -109,10 +109,7 @@ CompletedProcess Popen::communicate(::pystd2026::Span<const char> input) {
     const timespec delay_time{.tv_sec = 0, .tv_nsec = 100'000'000};
     bool stdout_has_closed = false;
     while(true) {
-        const auto child_status = ::kill(child_pid, 0);
-        if(child_status < 0 || stdout_has_closed) {
-            wait_for_child();
-        } else {
+        if(!try_wait_for_child()) {
             if(capture_stdin && bytes_written < input.size_bytes()) {
                 const auto write_status = write(stdin_fd.get(),
                                                 input.data() + bytes_written,
@@ -189,6 +186,24 @@ void Popen::wait_for_child() {
         }
         child_waited_for = true;
     }
+}
+
+bool Popen::try_wait_for_child() {
+    if(child_waited_for) {
+        return true;
+    }
+    auto rc = waitpid(child_pid, &child_rc, WNOHANG);
+    if(rc < 0) {
+        perror("Waitpid failed.");
+        child_rc = -1;
+        child_waited_for = true;
+        return true;
+    }
+    if(rc == 0) {
+        return false;
+    }
+    child_waited_for = true;
+    return true;
 }
 
 bool Popen::launch_helper(Popen &obj, const ::pystd2026::ProcessParameters &params) {

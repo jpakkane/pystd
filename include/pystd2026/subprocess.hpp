@@ -53,6 +53,7 @@ public:
 
 private:
     void wait_for_child();
+    bool try_wait_for_child();
 
     bool capture_stdout;
     bool capture_stderr;
