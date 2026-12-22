@@ -55,7 +55,20 @@ run_subprocess(::pystd2026::ProcessParameters params) noexcept {
 
 Popen::Popen() noexcept {}
 
-Popen::Popen(Popen &&o) noexcept {
+Popen::Popen(Popen &&o) noexcept { swipe(o); }
+
+Popen::~Popen() { wait_for_child(); }
+
+Popen &Popen::operator=(Popen &&o) noexcept {
+    if(this == &o) {
+        return *this;
+    }
+    wait_for_child();
+    swipe(o);
+    return *this;
+}
+
+void Popen::swipe(::pystd2026::Popen &o) noexcept {
     capture_stdout = o.capture_stdout;
     capture_stderr = o.capture_stderr;
     capture_stdin = o.capture_stdin;
@@ -71,13 +84,6 @@ Popen::Popen(Popen &&o) noexcept {
     o.child_waited_for = true;
     o.child_pid = -1;
     o.child_rc = -1;
-}
-
-Popen::~Popen() { wait_for_child(); }
-
-Popen &Popen::operator=(Popen &&o) noexcept {
-    // FIXME add implementation here.
-    abort();
 }
 
 ::pystd2026::Optional<int> Popen::poll() {

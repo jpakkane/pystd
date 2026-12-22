@@ -54,6 +54,8 @@ public:
 private:
     void wait_for_child();
 
+    void swipe(::pystd2026::Popen &o) noexcept;
+
     bool capture_stdout;
     bool capture_stderr;
     bool capture_stdin;

@@ -21,3 +21,6 @@ executable('rmtree', 'rmtree.cpp',
 
 executable('executor', 'executor.cpp',
   dependencies: stdlib_dep)
+
+executable('childtest', 'childtest.cpp',
+  dependencies: stdlib_dep)
