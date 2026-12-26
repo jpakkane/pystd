@@ -12,6 +12,7 @@
 #include <pystd2026/tempfile.hpp>
 #include <pystd2026/pathlib.hpp>
 #include <pystd2026/fixedset.hpp>
+#include <pystd2026/math_integer.hpp>
 #include <pystd_testconfig.hpp>
 #include <string.h>
 
@@ -1175,6 +1176,26 @@ int test_tempfile() {
     return failing_subtests;
 }
 
+int test_imath_simple() {
+    ASSERT(::pystd2026::factorial(10).value() == 3628800);
+
+    ASSERT(::pystd2026::gcd(1071, 462) == 21)
+
+    ASSERT(::pystd2026::lcm(21, 6) == 42);
+
+    ASSERT(::pystd2026::isqrt(25) == 5);
+
+    return 0;
+}
+
+int test_imath() {
+    printf("Testing tempfile\n");
+
+    int failing_subtests = 0;
+    failing_subtests += test_imath_simple();
+    return failing_subtests;
+}
+
 int main(int argc, char **argv) {
     int total_errors = 0;
     try {
@@ -1194,6 +1215,7 @@ int main(int argc, char **argv) {
         total_errors += test_unicode();
         total_errors += test_std_mixing();
         total_errors += test_tempfile();
+        total_errors += test_imath();
     } catch(const pystd2026::PyException &e) {
         printf("Testing failed: %s\n", e.what().c_str());
         return 42;
