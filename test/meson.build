@@ -22,10 +22,12 @@ foreach testname : p2026_tests
   test(testname, executable(exename, sourcename, dependencies: stdlib_dep))
 endforeach
 
-p2027_tests = ['common',
+p2027_tests = [
+  'biginteger',
+  'btree',
+  'common',
   'pathlib',
   'regex',
-  'btree',
   'threading',
   'sorting',
   'statistics',

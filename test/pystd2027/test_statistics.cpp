@@ -141,7 +141,7 @@ int test_regression() {
 }
 
 int test_stats() {
-    printf("Testing file access.\n");
+    printf("Testing statistics.\n");
     int failing_subtests = 0;
     failing_subtests += test_mean();
     failing_subtests += test_geometric_mean();

@@ -14,6 +14,7 @@ stdlib = static_library('pystd',
   'pystd2026/threading.cpp',
 
   'pystd2027/argparse.cpp',
+  'pystd2027/biginteger.cpp',
   'pystd2027/common.cpp',
   'pystd2027/math_integer.cpp',
   'pystd2027/pathlib.cpp',
