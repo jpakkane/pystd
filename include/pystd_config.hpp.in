@@ -6,3 +6,5 @@
 #mesondefine PYSTD2025_HAS_REGEX
 
 #mesondefine PYSTD2026_HAS_REGEX
+
+#mesondefine PYSTD2027_HAS_REGEX

@@ -18,6 +18,19 @@ stdlib = static_library('pystd',
   'pystd2026/tempfile.cpp',
   'pystd2026/thread_executor.cpp',
   'pystd2026/threading.cpp',
+
+  'pystd2027/argparse.cpp',
+  'pystd2027/common.cpp',
+  'pystd2027/math_integer.cpp',
+  'pystd2027/pathlib.cpp',
+  'pystd2027/regex.cpp',
+  'pystd2027/shutil.cpp',
+  'pystd2027/subprocess.cpp',
+  'pystd2027/tables.cpp',
+  'pystd2027/tempfile.cpp',
+  'pystd2027/thread_executor.cpp',
+  'pystd2027/threading.cpp',
+
   include_directories: '../include',
   dependencies: pcre_dep)
 

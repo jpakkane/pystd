@@ -1,0 +1,46 @@
+// SPDX-License-Identifier: Apache-2.0 + LLVM exception
+// Copyright 2026 Jussi Pakkanen
+
+#pragma once
+
+#include <pystd2027/common.hpp>
+
+namespace pystd2027 {
+
+template<BasicIterator It> It rotate(It begin, It middle, It end) {
+    using ValueType = ::pystd2027::remove_reference_t<decltype(*begin)>;
+    ValueType scratch;
+    const auto LEFT_SIZE = middle - begin;
+    const auto RIGHT_SIZE = end - middle;
+
+    if(LEFT_SIZE == 0) {
+        return end;
+    }
+    if(RIGHT_SIZE == 0) {
+        return begin;
+    }
+
+    const auto NUM_SWAPS = LEFT_SIZE < RIGHT_SIZE ? LEFT_SIZE : RIGHT_SIZE;
+    for(ssize_t i = 0; i < NUM_SWAPS; ++i) {
+        ::pystd2027::swap(*(begin + i), *(middle + i), scratch);
+    }
+    if(LEFT_SIZE < RIGHT_SIZE) {
+        auto new_begin = begin + LEFT_SIZE;
+        auto new_middle = new_begin + LEFT_SIZE;
+        auto new_end = end;
+        ::pystd2027::rotate(new_begin, new_middle, new_end);
+    } else if(RIGHT_SIZE < LEFT_SIZE) {
+        auto new_begin = begin + RIGHT_SIZE;
+        auto new_middle = middle;
+        auto new_end = end;
+        ::pystd2027::rotate(new_begin, new_middle, new_end);
+    }
+    return begin + RIGHT_SIZE;
+}
+
+template<WellBehaved T>
+auto rotate(::pystd2027::Span<T> span, size_t middle) -> decltype(span.begin()) {
+    return ::pystd2027::rotate(span.begin(), span.begin() + middle, span.end());
+}
+
+} // namespace pystd2027
