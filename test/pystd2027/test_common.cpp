@@ -2,7 +2,7 @@
 // Copyright 2025-2026 Jussi Pakkanen
 
 // Include this to ensure that mixing pystd headers works.
-#include <pystd2025/common.hpp>
+#include <pystd2026/common.hpp>
 
 #include <pystd2027/hashtable.hpp>
 #include <pystd2027/variant.hpp>
@@ -1122,7 +1122,7 @@ int test_unicode() {
 int test_std_mixing() {
     printf("Testing mixing std versions.\n");
     int failing_subtests = 0;
-    pystd2025::CString str1("abc");
+    pystd2026::CString str1("abc");
     pystd2027::CString str2("abc");
 
     ASSERT(str1 == str2.c_str());

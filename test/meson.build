@@ -4,11 +4,6 @@ configure_file(input: 'pystd_testconfig.hpp.in',
   output: 'pystd_testconfig.hpp',
   configuration: cdata)
 
-pystd2025_test = executable('pystd2025test', 'pystd2025/test_common.cpp',
-  dependencies: stdlib_dep)
-
-test('pystd2025', pystd2025_test)
-
 p2026_tests = ['common',
   'pathlib',
   'regex',

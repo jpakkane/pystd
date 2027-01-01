@@ -1,12 +1,6 @@
 stdlib = static_library('pystd',
   'pystd_common.cpp',
 
-  'pystd2025/common.cpp',
-  'pystd2025/regex.cpp',
-  'pystd2025/filesystem.cpp',
-  'pystd2025/tables.cpp',
-  'pystd2025/threading.cpp',
-
   'pystd2026/argparse.cpp',
   'pystd2026/common.cpp',
   'pystd2026/math_integer.cpp',

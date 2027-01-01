@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0 + LLVM exception
 // Copyright 2025-2026 Jussi Pakkanen
 
-// Include this to ensure that mixing pystd headers works.
-#include <pystd2025/common.hpp>
-
 #include <pystd2026/hashtable.hpp>
 #include <pystd2026/variant.hpp>
 #include <pystd2026/rotate.hpp>
@@ -1119,16 +1116,6 @@ int test_unicode() {
     return failing_subtests;
 }
 
-int test_std_mixing() {
-    printf("Testing mixing std versions.\n");
-    int failing_subtests = 0;
-    pystd2025::CString str1("abc");
-    pystd2026::CString str2("abc");
-
-    ASSERT(str1 == str2.c_str());
-    return failing_subtests;
-}
-
 int test_tempfile_simple() {
     ::pystd2026::File tfile = ::pystd2026::TemporaryFile();
     ASSERT(tfile.tell() == 0);
@@ -1213,7 +1200,6 @@ int main(int argc, char **argv) {
         total_errors += test_algorithms();
         total_errors += test_fixedvector();
         total_errors += test_unicode();
-        total_errors += test_std_mixing();
         total_errors += test_tempfile();
         total_errors += test_imath();
     } catch(const pystd2026::PyException &e) {
