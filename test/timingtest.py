@@ -5,8 +5,7 @@
 
 # Compiling a helloworld must never take more than a fraction of a second.
 
-import os, sys, subprocess, shutil, json, time
-from glob import glob
+import os, sys, subprocess, shutil, json, time, pathlib
 import concurrent.futures
 
 # GCC gets by in 0.1 seconds, but clang needs more.
@@ -36,11 +35,25 @@ def test_header(compile_command_base, fname):
             return None
     return (fname, fastest_time)
 
+def get_subdir_year(source_root):
+    year_str = None
+    # Insert year 2100 problem here.
+    for dirname in source_root.glob('pystd20*'):
+        cur_year = dirname.name
+        if year_str is None:
+            year_str = cur_year
+        elif cur_year > year_str:
+            year_str = cur_year
+    assert year_str is not None
+    return year_str[-4:]
+
 def get_header_list(source_root):
+    source_root_p = pathlib.Path(source_root)
     headers = []
-    for fname in glob(os.path.join(source_root, 'include/pystd2026/*.hpp')):  # REMEMBER: update to match epoch.
-        basename = os.path.basename(fname)
-        headername = os.path.join('pystd2026', basename)
+    year_string = get_subdir_year(source_root_p / 'include')
+    for fname in source_root_p.glob(f'include/pystd{year_string}/*.hpp'):
+        basename = fname.name
+        headername = os.path.join(f'pystd{year_string}', basename)
         headers.append(headername)
     assert len(headers) > 0
     return headers
