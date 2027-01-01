@@ -257,26 +257,40 @@ template<typename Hasher> void feed_hash(Hasher &h, uint64_t i) noexcept { h.fee
 // For cases like pimpl classes where the actual definition is inside a source file.
 class HashFeedInterface {
 public:
-    HashFeedInterface() = default;
+    HashFeedInterface() noexcept = default;
     virtual ~HashFeedInterface() = default;
 
-    virtual void feed_bytes(const char *data, size_t bufsize) = 0;
+    virtual void feed_bytes(const char *data, size_t bufsize) noexcept = 0;
 
-    void feed_hash(const int8_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const int8_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
-    void feed_hash(const uint8_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const uint8_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
-    void feed_hash(const int16_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const int16_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
-    void feed_hash(const uint16_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const uint16_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
-    void feed_hash(const int32_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const int32_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
-    void feed_hash(const uint32_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const uint32_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
     void feed_hash(const int64_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
 
-    void feed_hash(const uint64_t o) { feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o)); }
+    void feed_hash(const uint64_t o) noexcept {
+        feed_bytes(reinterpret_cast<const char *>(&o), sizeof(o));
+    }
 
 #if defined(__APPLE__)
     void feed_hash(const unsigned long o) {
@@ -290,18 +304,20 @@ public:
 
 template<WellBehaved HashAlgo = SimpleHash> class Hasher final : public HashFeedInterface {
 public:
-    template<typename Object> void feed_hash(const Object &o) {
+    template<typename Object> void feed_hash(const Object &o) noexcept {
         HashFeeder<Hasher, Object> f;
         f(*this, o);
     }
 
     using HashFeedInterface::feed_hash;
 
-    void feed_bytes(const char *buf, size_t bufsize) override { h.feed_bytes(buf, bufsize); }
+    void feed_bytes(const char *buf, size_t bufsize) noexcept override {
+        h.feed_bytes(buf, bufsize);
+    }
 
-    size_t get_hash_value() const { return h.get_hash_value(); }
+    size_t get_hash_value() const noexcept { return h.get_hash_value(); }
 
-    void reset() { h.reset(); }
+    void reset() noexcept { h.reset(); }
 
 private:
     HashAlgo h;
