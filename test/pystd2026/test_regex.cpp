@@ -3,7 +3,7 @@
 
 #include <pystd_config.hpp>
 
-#ifndef PYSTD_HAS_REGEX
+#ifndef PYSTD2026_HAS_REGEX
 
 #include <stdio.h>
 
@@ -14,7 +14,7 @@ int main(int, char **) {
 
 #else
 
-#include <pystd2026_regex.hpp>
+#include <pystd2026/regex.hpp>
 #include <pystd_testconfig.hpp>
 
 int breakpoint_opportunity(int number) { return number; }
